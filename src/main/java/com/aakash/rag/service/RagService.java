@@ -38,16 +38,26 @@ public class RagService {
                         .build())
                 .toList();
 
-        vectorStore.add(documents);
-
-        log.info("Ingested {} document(s) into vector store", documents.size());
+        try {
+            vectorStore.add(documents);
+            log.info("Ingested {} document(s) into vector store", documents.size());
+        } catch (Exception e) {
+            log.error("Failed to ingest documents into vector store", e);
+            throw e;
+        }
 
         return new IngestResponse(documents.size());
     }
 
     public ChatResponse chat(ChatRequest request) {
-        List<ScoredDocument> results = vectorStore.similaritySearch(
-                SearchRequest.builder().query(request.question()).topK(request.topK()).build());
+        List<ScoredDocument> results;
+        try {
+            results = vectorStore.similaritySearch(
+                    SearchRequest.builder().query(request.question()).topK(request.topK()).build());
+        } catch (Exception e) {
+            log.error("Similarity search failed for question: {}", request.question(), e);
+            throw e;
+        }
 
         String context = results.stream()
                 .map(doc -> doc.getContent())
@@ -57,12 +67,18 @@ public class RagService {
             log.warn("No relevant context found for question: {}", request.question());
         }
 
-        String answer = chatModel.call(new Prompt(
-                        "You are a helpful assistant. Answer the question using ONLY the provided context.\n\n"
-                                + "Context:\n" + context + "\n\nQuestion: " + request.question()))
-                .getResult()
-                .getOutput()
-                .getContent();
+        String answer;
+        try {
+            answer = chatModel.call(new Prompt(
+                            "You are a helpful assistant. Answer the question using ONLY the provided context.\n\n"
+                                    + "Context:\n" + context + "\n\nQuestion: " + request.question()))
+                    .getResult()
+                    .getOutput()
+                    .getContent();
+        } catch (Exception e) {
+            log.error("Failed to generate answer for question: {}", request.question(), e);
+            throw e;
+        }
 
         double topScore = results.stream().mapToDouble(doc -> doc.getScore()).max().orElse(0.0);
         log.info("Answered question with topK={} sources (top score: {})",
