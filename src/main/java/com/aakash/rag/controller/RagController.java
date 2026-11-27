@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 public class RagController {
 
@@ -26,5 +28,15 @@ public class RagController {
     @PostMapping("/api/rag/chat")
     public ChatResponse chat(@RequestBody ChatRequest request) {
         return ragService.chat(request);
+    }
+
+    @PostMapping("/api/rag/demo")
+    public IngestResponse demo() {
+        IngestRequest request = new IngestRequest(List.of(
+                new IngestRequest.Chunk("refund-policy", "The refund policy allows returns within 30 days of purchase."),
+                new IngestRequest.Chunk("cancellation", "Cancellations must be requested before the ride starts."),
+                new IngestRequest.Chunk("support", "For support contact support@rideflow.example.")
+        ));
+        return ragService.ingest(request);
     }
 }

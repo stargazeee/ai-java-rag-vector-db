@@ -62,6 +62,12 @@ curl -X POST http://localhost:8080/api/rag/chat \
 
 Response: `{ "addedCount": 1 }`
 
+### `POST /api/rag/demo`
+
+One-click demo: ingests sample documents into the vector store.
+
+Response: `{ "addedCount": 3 }`
+
 ### `POST /api/rag/chat`
 
 ```json
