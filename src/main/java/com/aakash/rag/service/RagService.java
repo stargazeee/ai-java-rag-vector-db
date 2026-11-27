@@ -11,12 +11,16 @@ import org.springframework.ai.document.ScoredDocument;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
 public class RagService {
+
+    private static final Logger log = LoggerFactory.getLogger(RagService.class);
 
     private final VectorStore vectorStore;
     private final ChatModel chatModel;
@@ -36,6 +40,8 @@ public class RagService {
 
         vectorStore.add(documents);
 
+        log.info("Ingested {} document(s) into vector store", documents.size());
+
         return new IngestResponse(documents.size());
     }
 
@@ -47,12 +53,20 @@ public class RagService {
                 .map(doc -> doc.getContent())
                 .collect(Collectors.joining("\n\n"));
 
+        if (results.isEmpty()) {
+            log.warn("No relevant context found for question: {}", request.question());
+        }
+
         String answer = chatModel.call(new Prompt(
                         "You are a helpful assistant. Answer the question using ONLY the provided context.\n\n"
                                 + "Context:\n" + context + "\n\nQuestion: " + request.question()))
                 .getResult()
                 .getOutput()
                 .getContent();
+
+        double topScore = results.stream().mapToDouble(doc -> doc.getScore()).max().orElse(0.0);
+        log.info("Answered question with topK={} sources (top score: {})",
+                request.topK(), topScore);
 
         List<Source> sources = results.stream()
                 .map(doc -> new Source(doc.getContent(), doc.getScore()))
